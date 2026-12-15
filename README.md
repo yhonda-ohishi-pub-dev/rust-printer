@@ -215,6 +215,30 @@ gh auth token | docker login ghcr.io -u USERNAME --password-stdin
 cp scripts/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
 ```
 
+### デプロイ用シークレット `CR_PAT`（期限切れに注意）
+
+GitHub Actions（`deploy.yml`）が本番サーバーで ghcr.io からイメージを pull するときに、リポジトリのシークレット **`CR_PAT`** でログインしている。
+このトークンの期限が切れると、`Login to ghcr.io` のステップが `denied: denied` で失敗し、自動デプロイが止まる（2026-12-15 に発生）。
+
+**更新方法**
+
+1. classic の Personal access token を作る: https://github.com/settings/tokens/new?scopes=read:packages&description=rust-printer-deploy
+   - スコープは `read:packages` だけでよい（Fine-grained ではなく classic を使う）
+   - 有効期限を決めたら、更新日をカレンダーなどに控えておく
+   - 「Generate token」を押し、表示された `ghp_...` をコピーする（この画面を閉じると再表示できない）
+2. シークレットを差し替える。どちらかの方法で行う。
+   - ブラウザ: https://github.com/yhonda-ohishi-pub-dev/rust-printer/settings/secrets/actions → `CR_PAT` の Update
+   - CLI: `gh secret set CR_PAT --repo yhonda-ohishi-pub-dev/rust-printer`（値を聞かれたら貼り付ける）
+3. 失敗した Deploy の run を再実行して確認する: `gh run rerun <run-id> --repo yhonda-ohishi-pub-dev/rust-printer`
+
+**シークレットを直す前にすぐ反映したい場合**は、本番サーバーでイメージを pull（手元で build したものがあればそれ）したうえで、次を実行する。
+
+```bash
+cd /opt/rust-printer && docker-compose -f docker-compose.prod.yml up -d
+```
+
+**push する側（開発者）のトークン**は別物。ghcr への push には、gh のトークンに `write:packages` が必要になる（上の「開発者セットアップ」参照）。
+
 ### リリース手順
 
 1. `VERSION`ファイルのバージョンを更新
