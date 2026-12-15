@@ -355,10 +355,27 @@ impl PdfGenerator {
             ops.extend(self.text_ops(font_id, 10.0, &item.name, start_x + 85.0, start_y - 7.0));
         }
 
+        let summary_table_y = (self.layout.page_height - 119.0) as f32;
+
+        // Description in summary table (備考セル)
+        // nginx 側(RyohiRowsController::printPdf)が後日処理のとき
+        // 「運行日yy/MM/dd分 後日処理」を description に入れて送ってくる。
+        // 旧TCPDFフォームでは印字していたが、Rust版で描画が抜けていた。
+        if let Some(ref description) = item.description {
+            if !description.trim().is_empty() {
+                ops.extend(self.text_ops(
+                    font_id,
+                    10.0,
+                    description.trim(),
+                    10.0 + 2.0,                // 備考セル左端 + 2mm
+                    summary_table_y - 11.0,    // 「備考」見出しの下
+                ));
+            }
+        }
+
         // Total price in summary table (計セルの右側)
         let price_str = format_price(item.price);
         let text_width = self.estimate_text_width(&price_str, 10.0);
-        let summary_table_y = (self.layout.page_height - 119.0) as f32;
         let summary_cell_x = 10.0 + 145.0; // 計セルの開始位置
         let summary_cell_width = 45.0_f32;
         ops.extend(self.text_ops(
